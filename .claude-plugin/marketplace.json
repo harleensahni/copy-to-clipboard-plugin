@@ -1,0 +1,14 @@
+{
+  "name": "harleen-skills",
+  "description": "Harleen's Claude Code skills — small workflow helpers, starting with a macOS copy-to-clipboard skill",
+  "owner": {
+    "name": "Harleen Sahni"
+  },
+  "plugins": [
+    {
+      "name": "copy-to-clipboard",
+      "source": "./",
+      "description": "macOS pbcopy helper — copy Claude's output to the clipboard"
+    }
+  ]
+}

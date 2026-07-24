@@ -1,0 +1,8 @@
+{
+  "name": "copy-to-clipboard",
+  "description": "macOS pbcopy helper — copies copyable blocks from Claude's responses (queries, shell commands, config snippets) to the clipboard, proactively or via /copy-to-clipboard",
+  "version": "1.0.0",
+  "author": {
+    "name": "Harleen Sahni"
+  }
+}
