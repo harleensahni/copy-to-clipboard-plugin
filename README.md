@@ -41,3 +41,7 @@ skills/
 ```
 
 Validated with `claude plugin validate --strict`.
+
+## License
+
+[MIT](LICENSE)
