@@ -4,6 +4,8 @@
 
 A Claude Code skill that copies useful output — queries, shell commands, config snippets — straight to your clipboard.
 
+The text arrives **verbatim**, which is the whole point. Dragging a selection across a terminal is lossy: a long command that hard-wrapped at the window edge comes back with line breaks that were never in it, and you pick up leading indentation, gutter characters, and box-drawing from whatever framed the output. Paste that into a shell and it breaks, usually somewhere non-obvious. Multi-line content — a wrapped `curl`, a SQL query, a YAML block — is where it hurts most, and that is exactly the content worth copying.
+
 Works on **macOS, Linux and Windows**, and **over SSH**, where it hands the text to your local terminal instead. Every platform is covered by a real copy-and-read-back test in CI, not just detection logic.
 
 Two modes:
