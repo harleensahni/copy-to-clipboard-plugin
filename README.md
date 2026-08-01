@@ -29,6 +29,36 @@ Then restart Claude Code (or run `/reload-plugins`). Invoke with:
 
 The proactive mode activates on its own whenever a response contains paste-elsewhere text.
 
+## Example
+
+Proactive mode — you ask for something you'll paste elsewhere, and the skill offers the clipboard without you asking:
+
+```
+> what's the PromQL for p99 request latency by route?
+
+  histogram_quantile(0.99,
+    sum by (le, route) (rate(http_request_duration_seconds_bucket[5m]))
+  )
+
+  Paste that into Grafana Explore with the range set to at least 15m —
+  the 5m rate window needs a couple of scrapes to settle.
+
+  ┌─ Copy PromQL p99 latency query to clipboard? ─┐
+  │  > Yes                                        │
+  │    No thanks                                  │
+  └───────────────────────────────────────────────┘
+
+  Copied.
+```
+
+User-invoked mode — nothing was offered, or you want an earlier block. Name the target, or leave it off to grab the most recent one:
+
+```
+> /copy-to-clipboard the migration command
+
+  Copied: the sqlx migrate run command.
+```
+
 ## Layout
 
 ```
