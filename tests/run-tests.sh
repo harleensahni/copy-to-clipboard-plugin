@@ -25,14 +25,28 @@ check() { # label expected actual
   fi
 }
 
+# Windows needs its real coreutils directory kept on the stub PATH: the MSYS
+# binaries link against msys-2.0.dll, and once isolated in a temp dir they fail
+# to start and silently produce no output — which reads exactly like a tool
+# working but returning nothing. That directory holds no clipboard tools
+# (clip.exe lives in System32), so detection stays hermetic either way.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) BASE_PATH=$(dirname "$(command -v cat)") ;;
+  *)                    BASE_PATH="" ;;
+esac
+
+env_path() { printf '%s' "$1${BASE_PATH:+:$BASE_PATH}"; }
+
 # A PATH with only the coreutils copy.sh needs — no clipboard tools.
 make_env() {
   local dir tool real
   dir=$(mktemp -d)
-  for tool in uname grep cat base64 tr sed bash mktemp rm; do
-    real=$(command -v "$tool" 2>/dev/null) || continue
-    ln -sf "$real" "$dir/$tool"
-  done
+  if [ -z "$BASE_PATH" ]; then
+    for tool in uname grep cat base64 tr sed bash mktemp rm; do
+      real=$(command -v "$tool" 2>/dev/null) || continue
+      ln -sf "$real" "$dir/$tool"
+    done
+  fi
   printf '%s\n' "$dir"
 }
 
@@ -75,7 +89,7 @@ detect() { # dir [VAR=val ...]
   local dir=$1
   shift
   env -u DISPLAY -u WAYLAND_DISPLAY -u CLIPBOARD_BACKEND -u TMUX \
-    PATH="$dir" PROC_VERSION_FILE=/dev/null "$@" \
+    PATH="$(env_path "$dir")" PROC_VERSION_FILE=/dev/null "$@" \
     "$BASH" "$COPY_SH" --print-backend 2>/dev/null
 }
 
@@ -87,24 +101,13 @@ check "macOS selects pbcopy" "pbcopy" "$(detect "$d")"
 d=$(make_env); fake_uname "$d" "MINGW64_NT-10.0-22631"; stub "$d" clip.exe
 check "Git Bash on Windows selects clip.exe" "clip.exe" "$(detect "$d")"
 
-# These need a findable clip.exe on the stub PATH. A native-Windows host can't
-# provide one — Windows only treats a real PE image as executable, so a stub
-# named clip.exe is invisible to command -v. WSL is Linux anyway, so the Linux
-# and macOS runs are the meaningful coverage for this branch.
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*)
-    printf 'skip  WSL detection tests (need a stubbable clip.exe; covered on Linux/macOS)\n'
-    ;;
-  *)
-    d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe
-    check "WSL selects clip.exe" "clip.exe" "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)")"
+d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe
+check "WSL selects clip.exe" "clip.exe" "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)")"
 
-    # WSLg exports both display vars; the Windows clipboard must still win.
-    d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe; stub "$d" wl-copy; stub "$d" xclip
-    check "WSL beats WSLg display vars" "clip.exe" \
-      "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0)"
-    ;;
-esac
+# WSLg exports both display vars; the Windows clipboard must still win.
+d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe; stub "$d" wl-copy; stub "$d" xclip
+check "WSL beats WSLg display vars" "clip.exe" \
+  "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0)"
 
 d=$(make_env); fake_uname "$d" Linux; stub "$d" xclip
 check "WSL without interop falls through to X11" "xclip" \
@@ -138,7 +141,7 @@ check "no backend exits 3" "3" "$?"
 
 d=$(make_env); fake_uname "$d" Linux
 err=$(env -u DISPLAY -u WAYLAND_DISPLAY -u CLIPBOARD_BACKEND \
-  PATH="$d" PROC_VERSION_FILE=/dev/null "$BASH" "$COPY_SH" </dev/null 2>&1 >/dev/null)
+  PATH="$(env_path "$d")" PROC_VERSION_FILE=/dev/null "$BASH" "$COPY_SH" </dev/null 2>&1 >/dev/null)
 err_rc=$?
 case "$err" in
   *wl-clipboard*xclip*) check "no-backend error names install packages" "yes" "yes" ;;
@@ -165,7 +168,7 @@ chmod +x "$d/xclip"
 timeout_bin=$(command -v timeout || command -v gtimeout || true)
 if [ -n "$timeout_bin" ]; then
   out=$(printf 'payload' | "$timeout_bin" 10 env -u WAYLAND_DISPLAY -u CLIPBOARD_BACKEND \
-    PATH="$d" PROC_VERSION_FILE=/dev/null DISPLAY=:0 "$BASH" "$COPY_SH" 2>&1)
+    PATH="$(env_path "$d")" PROC_VERSION_FILE=/dev/null DISPLAY=:0 "$BASH" "$COPY_SH" 2>&1)
   fork_rc=$?
   if [ "$fork_rc" = 0 ]; then
     check "forking backend releases the caller's pipe" "0" "0"
