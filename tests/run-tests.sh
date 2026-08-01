@@ -87,13 +87,24 @@ check "macOS selects pbcopy" "pbcopy" "$(detect "$d")"
 d=$(make_env); fake_uname "$d" "MINGW64_NT-10.0-22631"; stub "$d" clip.exe
 check "Git Bash on Windows selects clip.exe" "clip.exe" "$(detect "$d")"
 
-d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe
-check "WSL selects clip.exe" "clip.exe" "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)")"
+# These need a findable clip.exe on the stub PATH. A native-Windows host can't
+# provide one — Windows only treats a real PE image as executable, so a stub
+# named clip.exe is invisible to command -v. WSL is Linux anyway, so the Linux
+# and macOS runs are the meaningful coverage for this branch.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    printf 'skip  WSL detection tests (need a stubbable clip.exe; covered on Linux/macOS)\n'
+    ;;
+  *)
+    d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe
+    check "WSL selects clip.exe" "clip.exe" "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)")"
 
-# WSLg exports both display vars; the Windows clipboard must still win.
-d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe; stub "$d" wl-copy; stub "$d" xclip
-check "WSL beats WSLg display vars" "clip.exe" \
-  "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0)"
+    # WSLg exports both display vars; the Windows clipboard must still win.
+    d=$(make_env); fake_uname "$d" Linux; stub "$d" clip.exe; stub "$d" wl-copy; stub "$d" xclip
+    check "WSL beats WSLg display vars" "clip.exe" \
+      "$(detect "$d" PROC_VERSION_FILE="$(wsl_proc_file)" WAYLAND_DISPLAY=wayland-0 DISPLAY=:0)"
+    ;;
+esac
 
 d=$(make_env); fake_uname "$d" Linux; stub "$d" xclip
 check "WSL without interop falls through to X11" "xclip" \
@@ -128,9 +139,11 @@ check "no backend exits 3" "3" "$?"
 d=$(make_env); fake_uname "$d" Linux
 err=$(env -u DISPLAY -u WAYLAND_DISPLAY -u CLIPBOARD_BACKEND \
   PATH="$d" PROC_VERSION_FILE=/dev/null "$BASH" "$COPY_SH" </dev/null 2>&1 >/dev/null)
+err_rc=$?
 case "$err" in
   *wl-clipboard*xclip*) check "no-backend error names install packages" "yes" "yes" ;;
-  *) check "no-backend error names install packages" "yes" "missing: $err" ;;
+  *) check "no-backend error names install packages" "yes" \
+       "no (rc=$err_rc stderr=[$(printf '%s' "$err" | cat -v | tr '\n' '|' | head -c 200)] tools=[$(ls "$d" | tr '\n' ' ')])" ;;
 esac
 
 echo "== forking backends must not hold the caller's pipe =="
@@ -153,7 +166,13 @@ timeout_bin=$(command -v timeout || command -v gtimeout || true)
 if [ -n "$timeout_bin" ]; then
   out=$(printf 'payload' | "$timeout_bin" 10 env -u WAYLAND_DISPLAY -u CLIPBOARD_BACKEND \
     PATH="$d" PROC_VERSION_FILE=/dev/null DISPLAY=:0 "$BASH" "$COPY_SH" 2>&1)
-  check "forking backend releases the caller's pipe" "0" "$?"
+  fork_rc=$?
+  if [ "$fork_rc" = 0 ]; then
+    check "forking backend releases the caller's pipe" "0" "0"
+  else
+    check "forking backend releases the caller's pipe" "0" \
+      "$fork_rc (out=[$(printf '%s' "$out" | cat -v | tr '\n' '|' | head -c 200)] tools=[$(ls "$d" | tr '\n' ' ')])"
+  fi
 else
   printf 'skip  forking-backend test (no timeout(1) on this host)\n'
 fi
