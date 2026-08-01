@@ -1,12 +1,12 @@
 ---
-name: copy-to-clipboard
+name: copy
 description: >-
   Clipboard helper for macOS, Linux and Windows. Two modes — (a) proactive:
   when your next response
   includes text the user will need to paste somewhere external (a query for
   Grafana, a shell command, a config snippet), show it inline as usual AND ask
   via AskUserQuestion if they want it copied to clipboard; (b) user-invoked:
-  when the user types `/copy-to-clipboard [optional target]`, skip the
+  when the user types `/clipboard:copy [optional target]`, skip the
   confirmation and copy immediately (best-effort selection from the previous
   response, or the target the user named).
 ---
@@ -40,14 +40,14 @@ Action:
 
 If a response has multiple distinct copyable blocks, batch into ONE AskUserQuestion: `Copy A` / `Copy B` / `Copy both` / `Copy none` — not one prompt per block.
 
-### Mode B — user-invoked (the user typed `/copy-to-clipboard ...`)
+### Mode B — user-invoked (the user typed `/clipboard:copy ...`)
 
-Trigger: you see a `<command-name>copy-to-clipboard</command-name>` tag in the current turn, OR the user's message text starts with `/copy-to-clipboard`. Args (the text after the command name) name a specific target; absence of args means "best-effort from the previous response."
+Trigger: you see a `<command-name>copy</command-name>` tag in the current turn, OR the user's message text starts with `/clipboard:copy`. Args (the text after the command name) name a specific target; absence of args means "best-effort from the previous response."
 
 Action — SKIP the confirmation. Copy immediately:
 
-- **No args** (`/copy-to-clipboard`): pick the most recent block in your previous response that was a copy candidate (code-fenced PromQL / shell command / config snippet / etc.). If multiple, pick the largest / most prominent block.
-- **Args** (e.g. `/copy-to-clipboard the sql query` or `/copy-to-clipboard the PromQL`): find the block in recent context (this turn or the last few responses) that matches the description and copy that one.
+- **No args** (`/clipboard:copy`): pick the most recent block in your previous response that was a copy candidate (code-fenced PromQL / shell command / config snippet / etc.). If multiple, pick the largest / most prominent block.
+- **Args** (e.g. `/clipboard:copy the sql query` or `/clipboard:copy the PromQL`): find the block in recent context (this turn or the last few responses) that matches the description and copy that one.
 - **Ambiguous match** (the description fits multiple blocks): copy the most recent one and mention in the confirmation line which one you picked, so they can re-issue if you guessed wrong.
 - **No matching block found**: tell the user briefly that there's nothing matching to copy. Don't fabricate.
 

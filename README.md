@@ -9,7 +9,7 @@ Works on **macOS, Linux and Windows**, and **over SSH**, where it hands the text
 Two modes:
 
 - **Proactive** — when Claude's response includes text you'll need to paste somewhere external (a Grafana query, a shell command to run yourself, a config snippet), it shows the text inline as usual and then asks whether to copy it to your clipboard.
-- **User-invoked** — type `/copy-to-clipboard` to copy the most recent copyable block from Claude's last response, or name a target: `/copy-to-clipboard the sql query`. No confirmation prompt in this mode.
+- **User-invoked** — type `/clipboard:copy` to copy the most recent copyable block from Claude's last response, or name a target: `/clipboard:copy the sql query`. No confirmation prompt in this mode.
 
 It deliberately skips things that don't belong on the clipboard: code that lives in a diff/commit, `file:line` citations, and secrets you didn't explicitly ask to copy.
 
@@ -32,7 +32,7 @@ Linux is the only case that usually needs an install. When nothing is available 
 When Claude Code runs on a remote machine, that machine has no clipboard worth copying to — you want the text on the laptop in front of you. Setting `CLIPBOARD_BACKEND=osc52` switches to an escape sequence your **local** terminal interprets, so the text lands on your real clipboard across the SSH connection:
 
 ```bash
-CLIPBOARD_BACKEND=osc52 skills/copy-to-clipboard/scripts/copy.sh < some-file
+CLIPBOARD_BACKEND=osc52 skills/copy/scripts/copy.sh < some-file
 ```
 
 Works in iTerm2, kitty, WezTerm and Windows Terminal, and inside tmux (the sequence is wrapped in a DCS passthrough automatically). Apple's Terminal.app does not support it. Non-ASCII text survives the trip.
@@ -43,13 +43,13 @@ One caveat worth knowing: the terminal never reports back, so a copy that a term
 
 ```
 /plugin marketplace add harleensahni/copy-to-clipboard-plugin
-/plugin install copy-to-clipboard@harleen-skills
+/plugin install clipboard@harleen-skills
 ```
 
 Then restart Claude Code (or run `/reload-plugins`). Invoke with:
 
 ```
-/copy-to-clipboard:copy-to-clipboard [optional target]
+/clipboard:copy [optional target]
 ```
 
 The proactive mode activates on its own whenever a response contains paste-elsewhere text.
@@ -79,7 +79,7 @@ Proactive mode — you ask for something you'll paste elsewhere, and the skill o
 User-invoked mode — nothing was offered, or you want an earlier block. Name the target, or leave it off to grab the most recent one:
 
 ```
-> /copy-to-clipboard the migration command
+> /clipboard:copy the migration command
 
   Copied: the sqlx migrate run command.
 ```
@@ -91,7 +91,7 @@ User-invoked mode — nothing was offered, or you want an earlier block. Name th
 ├── plugin.json          plugin manifest
 └── marketplace.json     marketplace catalog (this repo doubles as its own marketplace)
 skills/
-└── copy-to-clipboard/
+└── copy/
     ├── SKILL.md         the skill itself
     └── scripts/
         └── copy.sh      platform detection + the actual copy

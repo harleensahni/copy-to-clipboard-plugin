@@ -10,7 +10,7 @@
 set -uo pipefail
 
 TESTS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-COPY_SH="$TESTS_DIR/../skills/copy-to-clipboard/scripts/copy.sh"
+COPY_SH="$TESTS_DIR/../skills/copy/scripts/copy.sh"
 
 pass=0
 fail=0
