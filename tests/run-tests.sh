@@ -193,7 +193,15 @@ pty_run() { # command-string -> whatever the command wrote to the pty
   esac
 }
 
-if command -v script >/dev/null 2>&1; then
+pty_works() {
+  case "$(pty_run "printf pty-ok" 2>/dev/null)" in *pty-ok*) return 0 ;; esac
+  return 1
+}
+
+# script(1) can intermittently fail to get a pty — no controlling terminal, or
+# pty exhaustion under load. That is an environment limit, not a copy.sh bug, so
+# probe once and skip instead of emitting three misleading failures.
+if command -v script >/dev/null 2>&1 && pty_works; then
   osc_payload='select 1 from dual'
   osc_file=$(mktemp)
   printf '%s' "$osc_payload" > "$osc_file"
@@ -225,7 +233,7 @@ if command -v script >/dev/null 2>&1; then
 
   rm -f "$osc_file"
 else
-  printf 'skip  osc52 emission tests (no script(1) to allocate a pty)\n'
+  printf 'skip  osc52 emission tests (no usable pty from script(1) here)\n'
 fi
 
 # With no terminal to write to, osc52 must fail loudly rather than claim success.
