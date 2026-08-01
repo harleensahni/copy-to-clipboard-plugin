@@ -36,8 +36,19 @@ make_env() {
   printf '%s\n' "$dir"
 }
 
+# Captured before any PATH narrowing, so the real binary is still findable.
+REAL_CLIP=$(command -v clip.exe 2>/dev/null || true)
+
 stub() { # dir name — a no-op stand-in that just has to exist and be executable
   rm -f "$1/$2"
+  # Windows won't execute a .exe that isn't a real PE image, so a shell script
+  # named clip.exe is invisible to command -v there. Detection tests only print
+  # the chosen backend and never run it, so borrowing the real binary is safe.
+  if [ "$2" = "clip.exe" ] && [ -n "$REAL_CLIP" ]; then
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*) cp "$REAL_CLIP" "$1/$2"; return 0 ;;
+    esac
+  fi
   printf '#!/bin/sh\nexit 0\n' > "$1/$2"
   chmod +x "$1/$2"
 }
@@ -172,6 +183,17 @@ if command -v script >/dev/null 2>&1; then
     *)                  check "osc52 emits OSC 52 with correct base64" "yes" "no (got: $(printf '%s' "$out" | tr -d '\033' | head -c 80))" ;;
   esac
 
+  # OSC 52 carries base64 of the raw UTF-8 bytes, so non-ASCII must survive too.
+  uni_payload='café — naïve ✓ 日本語 🎉'
+  printf '%s' "$uni_payload" > "$osc_file"
+  uni_b64=$(printf '%s' "$uni_payload" | base64 | tr -d '\r\n')
+  out=$(pty_run "CLIPBOARD_BACKEND=osc52 '$COPY_SH' < '$osc_file'")
+  case "$out" in
+    *"]52;c;$uni_b64"*) check "osc52 preserves non-ASCII" "yes" "yes" ;;
+    *)                  check "osc52 preserves non-ASCII" "yes" "no" ;;
+  esac
+  printf '%s' "$osc_payload" > "$osc_file"
+
   # Inside tmux the sequence must be wrapped in a DCS passthrough or tmux eats it.
   out=$(pty_run "TMUX=fake CLIPBOARD_BACKEND=osc52 '$COPY_SH' < '$osc_file'")
   case "$out" in
@@ -194,38 +216,37 @@ fi
 
 echo "== real clipboard round-trip =="
 
-payload="copy-to-clipboard round-trip $$"
 backend=$("$BASH" "$COPY_SH" --print-backend 2>/dev/null)
 
+read_clipboard() {
+  case "$backend" in
+    pbcopy)   pbpaste ;;
+    xclip)    xclip -o -selection clipboard ;;
+    xsel)     xsel --clipboard --output ;;
+    wl-copy)  wl-paste -n ;;
+    clip.exe) powershell.exe -NoProfile -Command Get-Clipboard | tr -d '\r\n' ;;
+  esac
+}
+
 case "$backend" in
-  pbcopy)
-    saved=$(pbpaste 2>/dev/null || true)
-    printf '%s' "$payload" | "$BASH" "$COPY_SH"
-    got=$(pbpaste)
-    printf '%s' "$saved" | pbcopy   # leave the user's clipboard as we found it
-    check "round-trip via pbcopy" "$payload" "$got"
-    ;;
-  xclip)
-    printf '%s' "$payload" | "$BASH" "$COPY_SH"
-    check "round-trip via xclip" "$payload" "$(xclip -o -selection clipboard)"
-    ;;
-  xsel)
-    printf '%s' "$payload" | "$BASH" "$COPY_SH"
-    check "round-trip via xsel" "$payload" "$(xsel --clipboard --output)"
-    ;;
-  wl-copy)
-    printf '%s' "$payload" | "$BASH" "$COPY_SH"
-    check "round-trip via wl-copy" "$payload" "$(wl-paste -n)"
-    ;;
-  clip.exe)
-    printf '%s' "$payload" | "$BASH" "$COPY_SH"
-    got=$(powershell.exe -NoProfile -Command Get-Clipboard | tr -d '\r\n')
-    check "round-trip via clip.exe" "$payload" "$got"
-    # The UTF-16LE conversion exists for exactly this case.
-    unicode="café — naïve ✓"
-    printf '%s' "$unicode" | "$BASH" "$COPY_SH"
-    got=$(powershell.exe -NoProfile -Command Get-Clipboard | tr -d '\r\n')
-    check "round-trip preserves non-ASCII via clip.exe" "$unicode" "$got"
+  pbcopy|xclip|xsel|wl-copy|clip.exe)
+    # macOS: put the user's clipboard back when we're done with it.
+    saved=""
+    [ "$backend" = pbcopy ] && saved=$(pbpaste 2>/dev/null || true)
+
+    # Every backend gets an ASCII payload and a non-ASCII one. The second is
+    # why clip.exe converts to UTF-16LE, and it stops an encoding assumption
+    # from creeping into any of the others unnoticed.
+    for payload in "ascii round-trip $$" "café — naïve ✓ 日本語 🎉"; do
+      case "$payload" in
+        ascii*) label="round-trip via $backend" ;;
+        *)      label="round-trip preserves non-ASCII via $backend" ;;
+      esac
+      printf '%s' "$payload" | "$BASH" "$COPY_SH"
+      check "$label" "$payload" "$(read_clipboard)"
+    done
+
+    [ -n "$saved" ] && printf '%s' "$saved" | pbcopy
     ;;
   *)
     printf 'skip  no real clipboard here (backend: %s)\n' "$backend"

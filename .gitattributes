@@ -1,0 +1,4 @@
+# These scripts run under Git Bash and WSL on Windows. A CRLF checkout breaks
+# them in subtle ways — heredoc terminators stop matching, and command
+# substitution picks up stray carriage returns — so pin the working tree to LF.
+* text=auto eol=lf

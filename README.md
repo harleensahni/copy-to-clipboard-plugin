@@ -1,6 +1,10 @@
 # copy-to-clipboard
 
-A Claude Code skill that copies useful output — queries, shell commands, config snippets — straight to your clipboard, on macOS, Linux or Windows.
+[![tests](https://github.com/harleensahni/copy-to-clipboard-plugin/actions/workflows/test.yml/badge.svg)](https://github.com/harleensahni/copy-to-clipboard-plugin/actions/workflows/test.yml)
+
+A Claude Code skill that copies useful output — queries, shell commands, config snippets — straight to your clipboard.
+
+Works on **macOS, Linux and Windows**, and **over SSH**, where it hands the text to your local terminal instead. Every platform is covered by a real copy-and-read-back test in CI, not just detection logic.
 
 Two modes:
 
@@ -23,7 +27,17 @@ Claude Code, plus a clipboard tool for your platform. `scripts/copy.sh` picks on
 
 Linux is the only case that usually needs an install. When nothing is available the skill reports the install command for your distro instead of silently doing nothing.
 
-Over SSH, where the machine has no clipboard of its own, set `CLIPBOARD_BACKEND=osc52` to hand the text to your terminal emulator instead (iTerm2, kitty, WezTerm, Windows Terminal).
+## Over SSH
+
+When Claude Code runs on a remote machine, that machine has no clipboard worth copying to — you want the text on the laptop in front of you. Setting `CLIPBOARD_BACKEND=osc52` switches to an escape sequence your **local** terminal interprets, so the text lands on your real clipboard across the SSH connection:
+
+```bash
+CLIPBOARD_BACKEND=osc52 skills/copy-to-clipboard/scripts/copy.sh < some-file
+```
+
+Works in iTerm2, kitty, WezTerm and Windows Terminal, and inside tmux (the sequence is wrapped in a DCS passthrough automatically). Apple's Terminal.app does not support it. Non-ASCII text survives the trip.
+
+One caveat worth knowing: the terminal never reports back, so a copy that a terminal silently ignores looks identical to one that worked. That is why this is opt-in rather than an automatic fallback.
 
 ## Install
 
