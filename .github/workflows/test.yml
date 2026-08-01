@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install display servers and clipboard tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xclip xsel xvfb wl-clipboard sway
+
+      - name: X11 (Xvfb + xclip)
+        if: runner.os == 'Linux'
+        run: tests/with-display.sh x11
+
+      - name: Wayland (headless sway + wl-copy)
+        if: runner.os == 'Linux'
+        run: tests/with-display.sh wayland
+
+      # On Windows this is Git Bash — the same shell Claude Code's Bash tool
+      # uses when Git for Windows is installed. macOS runs pbcopy natively.
+      - name: Run tests
+        if: runner.os != 'Linux'
+        shell: bash
+        run: tests/run-tests.sh

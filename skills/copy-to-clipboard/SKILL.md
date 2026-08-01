@@ -1,7 +1,8 @@
 ---
 name: copy-to-clipboard
 description: >-
-  macOS pbcopy helper. Two modes — (a) proactive: when your next response
+  Clipboard helper for macOS, Linux and Windows. Two modes — (a) proactive:
+  when your next response
   includes text the user will need to paste somewhere external (a query for
   Grafana, a shell command, a config snippet), show it inline as usual AND ask
   via AskUserQuestion if they want it copied to clipboard; (b) user-invoked:
@@ -29,11 +30,12 @@ Action:
    Options: `Yes` / `No thanks`. Single-select. No multiSelect, no preview.
 3. On `Yes`, run via Bash (quoted heredoc — keeps `$variables` and `` `backticks` `` from shell-expanding):
    ```bash
-   cat <<'PBCOPY_EOF' | pbcopy
+   cat <<'PBCOPY_EOF' | "${CLAUDE_SKILL_DIR}/scripts/copy.sh"
    <verbatim content>
    PBCOPY_EOF
    ```
-4. Confirm afterwards in one short line: `Copied.`
+4. Confirm afterwards in one short line: `Copied.` If the helper exited non-zero it
+   printed an install hint on stderr — relay that instead of claiming success.
 5. On `No`, do nothing further. Don't re-ask this turn.
 
 If a response has multiple distinct copyable blocks, batch into ONE AskUserQuestion: `Copy A` / `Copy B` / `Copy both` / `Copy none` — not one prompt per block.
@@ -49,7 +51,7 @@ Action — SKIP the confirmation. Copy immediately:
 - **Ambiguous match** (the description fits multiple blocks): copy the most recent one and mention in the confirmation line which one you picked, so they can re-issue if you guessed wrong.
 - **No matching block found**: tell the user briefly that there's nothing matching to copy. Don't fabricate.
 
-Then run the same pbcopy heredoc as Mode A. Confirm with one line:
+Then run the same `copy.sh` heredoc as Mode A. Confirm with one line:
 > `Copied: <one-line summary of what's now on the clipboard>.`
 
 ## Skip cases (both modes)
@@ -66,4 +68,26 @@ If the user's message contains "don't copy that" / "just show it" / similar, ski
 
 ## Platform
 
-macOS only. `pbcopy` is in `/usr/bin/pbcopy` on every macOS install — no PATH guard needed. Linux/Windows extension (xclip / wl-copy / clip.exe) is not yet implemented; if `pbcopy` is missing from PATH, fall back gracefully: paste inline and tell the user the skill doesn't support this platform yet.
+`scripts/copy.sh` does the platform detection — don't call `pbcopy` (or any other
+clipboard command) directly. It selects: `pbcopy` on macOS, `clip.exe` under WSL
+and Git Bash, `wl-copy` on Wayland, `xclip` or `xsel` on X11.
+
+macOS and Windows always have their clipboard tool preinstalled. **Linux often
+does not** — `xclip` / `wl-clipboard` usually need installing. When nothing is
+available the helper exits 3 and prints the install command for the user's
+distro; surface that message rather than reporting a successful copy.
+
+**Windows without Git for Windows** has no bash at all — Claude Code falls back to
+a PowerShell tool there. In that case skip the script and copy with:
+
+```powershell
+Set-Clipboard -Value @'
+<verbatim content>
+'@
+```
+
+**Remote sessions** (SSH'd into a machine with no clipboard of its own): rerun as
+`CLIPBOARD_BACKEND=osc52 "${CLAUDE_SKILL_DIR}/scripts/copy.sh"`, which hands the
+text to the user's terminal emulator instead. Only offer this after the normal
+path has failed — it depends on terminal support (iTerm2, kitty, WezTerm, Windows
+Terminal; not Apple's Terminal.app) and success can't be verified.

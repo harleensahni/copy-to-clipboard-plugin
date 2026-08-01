@@ -1,0 +1,11 @@
+# Linux test environment. Ships the X11 clipboard tools with Xvfb, and the
+# Wayland ones with headless Weston, so the round-trip test runs against a real
+# display server on both stacks rather than a stub.
+FROM docker.io/library/debian:stable-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash coreutils grep sed xclip xsel xvfb xauth wl-clipboard sway \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /plugin
+ENTRYPOINT ["/bin/bash"]

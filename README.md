@@ -1,6 +1,6 @@
 # copy-to-clipboard
 
-A Claude Code skill that copies useful output — queries, shell commands, config snippets — straight to your clipboard via macOS `pbcopy`.
+A Claude Code skill that copies useful output — queries, shell commands, config snippets — straight to your clipboard, on macOS, Linux or Windows.
 
 Two modes:
 
@@ -11,8 +11,19 @@ It deliberately skips things that don't belong on the clipboard: code that lives
 
 ## Requirements
 
-- Claude Code
-- macOS (uses `pbcopy`; Linux/Windows support via `xclip`/`wl-copy`/`clip.exe` is not implemented yet — the skill falls back gracefully and tells you)
+Claude Code, plus a clipboard tool for your platform. `scripts/copy.sh` picks one automatically:
+
+| Platform | Uses | Preinstalled? |
+|---|---|---|
+| macOS | `pbcopy` | Yes |
+| Windows (WSL or Git Bash) | `clip.exe` | Yes |
+| Windows (no Git for Windows) | PowerShell `Set-Clipboard` | Yes |
+| Linux — Wayland | `wl-copy` | No — `sudo apt install wl-clipboard` |
+| Linux — X11 | `xclip` or `xsel` | No — `sudo apt install xclip` |
+
+Linux is the only case that usually needs an install. When nothing is available the skill reports the install command for your distro instead of silently doing nothing.
+
+Over SSH, where the machine has no clipboard of its own, set `CLIPBOARD_BACKEND=osc52` to hand the text to your terminal emulator instead (iTerm2, kitty, WezTerm, Windows Terminal).
 
 ## Install
 
@@ -63,14 +74,34 @@ User-invoked mode — nothing was offered, or you want an earlier block. Name th
 
 ```
 .claude-plugin/
-├── plugin.json        plugin manifest
-└── marketplace.json   marketplace catalog (this repo doubles as its own marketplace)
+├── plugin.json          plugin manifest
+└── marketplace.json     marketplace catalog (this repo doubles as its own marketplace)
 skills/
 └── copy-to-clipboard/
-    └── SKILL.md       the skill itself
+    ├── SKILL.md         the skill itself
+    └── scripts/
+        └── copy.sh      platform detection + the actual copy
+tests/
+├── run-tests.sh         the suite
+├── with-display.sh      starts headless X11 or Wayland, then runs the suite
+├── run-in-container.sh  runs the Linux half locally via podman/docker
+└── Containerfile        Debian + xclip, xsel, Xvfb, wl-clipboard, sway
 ```
 
 Validated with `claude plugin validate --strict`.
+
+## Tests
+
+```bash
+tests/run-tests.sh        # this machine's platform
+tests/run-in-container.sh # Linux, against real X11 and Wayland servers
+```
+
+Detection tests are hermetic — each builds a throwaway `PATH` holding only the tools a given platform would have, so a simulated Wayland box can't accidentally find the host's `pbcopy`. That covers macOS, WSL (including WSLg, where the Windows clipboard must win over the Linux display vars), Git Bash, Wayland, X11, and the no-clipboard-installed case.
+
+On top of that, every stack gets a **real** round-trip — copy, then read back — against an actual clipboard: `pbcopy` locally, `xclip` under Xvfb, `wl-copy` under headless sway, and `clip.exe` on Windows CI (including a non-ASCII payload, which is what the UTF-16LE conversion is for). The OSC 52 path is checked by allocating a pty and asserting the exact escape sequence, plain and tmux-wrapped.
+
+[CI](.github/workflows/test.yml) runs the suite on Linux, macOS and Windows on every push.
 
 ## License
 
