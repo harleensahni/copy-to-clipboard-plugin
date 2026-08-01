@@ -4,7 +4,8 @@ description: >-
   Clipboard helper for macOS, Linux and Windows. Two modes — (a) proactive:
   when your next response
   includes text the user will need to paste somewhere external (a query for
-  Grafana, a shell command, a config snippet), show it inline as usual AND ask
+  Grafana, a shell command, a config snippet, JavaScript for the browser
+  console), show it inline as usual AND ask
   via AskUserQuestion if they want it copied to clipboard; (b) user-invoked:
   when the user types `/clipboard:copy [optional target]`, skip the
   confirmation and copy immediately (best-effort selection from the previous
@@ -21,6 +22,7 @@ Trigger: your response is about to include text the user will need to paste some
 - A PromQL / LogQL / SQL query for Grafana Explore
 - A shell command they should run themselves (NOT via the Bash tool)
 - A config snippet for a file they edit by hand
+- A JavaScript snippet they'll paste into the browser devtools console
 - A long URL or a curl invocation carrying credentials
 
 Action:

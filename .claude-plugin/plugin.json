@@ -1,7 +1,7 @@
 {
   "name": "clipboard",
   "description": "Copies queries, shell commands and config snippets from Claude's responses to the clipboard on macOS, Linux and Windows — proactively, or on demand via /clipboard:copy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "Harleen Sahni"
   }

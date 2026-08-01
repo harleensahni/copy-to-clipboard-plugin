@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/harleensahni/copy-to-clipboard-plugin/actions/workflows/test.yml/badge.svg)](https://github.com/harleensahni/copy-to-clipboard-plugin/actions/workflows/test.yml)
 
-A Claude Code skill that copies useful output — queries, shell commands, config snippets — straight to your clipboard.
+A Claude Code skill that copies useful output — queries, shell commands, config snippets, JavaScript for the browser console — straight to your clipboard.
 
 The text arrives **verbatim**, which is the whole point. Dragging a selection across a terminal is lossy: a long command that hard-wrapped at the window edge comes back with line breaks that were never in it, and you pick up leading indentation, gutter characters, and box-drawing from whatever framed the output. Paste that into a shell and it breaks, usually somewhere non-obvious. Multi-line content — a wrapped `curl`, a SQL query, a YAML block — is where it hurts most, and that is exactly the content worth copying.
 
@@ -10,7 +10,7 @@ Works on **macOS, Linux and Windows**, and **over SSH**, where it hands the text
 
 Two modes:
 
-- **Proactive** — when Claude's response includes text you'll need to paste somewhere external (a Grafana query, a shell command to run yourself, a config snippet), it shows the text inline as usual and then asks whether to copy it to your clipboard.
+- **Proactive** — when Claude's response includes text you'll need to paste somewhere external (a Grafana query, a shell command to run yourself, a config snippet, a JS one-liner for the devtools console), it shows the text inline as usual and then asks whether to copy it to your clipboard.
 - **User-invoked** — type `/clipboard:copy` to copy the most recent copyable block from Claude's last response, or name a target: `/clipboard:copy the sql query`. No confirmation prompt in this mode.
 
 It deliberately skips things that don't belong on the clipboard: code that lives in a diff/commit, `file:line` citations, and secrets you didn't explicitly ask to copy.
